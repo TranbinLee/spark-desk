@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BigData SQL Console · 数据工作台</title>
+<style>
+  body { font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; margin: 0; padding: 16px; background: #f5f6f8; color: #222; }
+  h2 { margin: 0 0 10px; font-size: 18px; }
+  .box { background: #fff; border: 1px solid #dcdfe6; border-radius: 6px; padding: 12px; margin-bottom: 12px; }
+  textarea { width: 100%; height: 140px; font-family: Consolas, "Courier New", monospace; font-size: 13px; border: 1px solid #dcdfe6; border-radius: 4px; padding: 8px; box-sizing: border-box; resize: vertical; }
+  button { background: #409eff; color: #fff; border: none; border-radius: 4px; padding: 8px 20px; font-size: 14px; cursor: pointer; }
+  button:disabled { background: #a0cfff; cursor: not-allowed; }
+  button.plain { background: #fff; color: #409eff; border: 1px solid #409eff; }
+  #status { display: inline-block; margin-left: 12px; font-size: 13px; color: #666; }
+  #status.err { color: #f56c6c; }
+  .table-wrap { overflow: auto; max-height: 60vh; border: 1px solid #dcdfe6; border-radius: 4px; }
+  table { border-collapse: collapse; font-size: 13px; white-space: nowrap; }
+  th, td { border: 1px solid #ebeef5; padding: 6px 10px; text-align: left; }
+  th { background: #fafafa; position: sticky; top: 0; font-weight: 600; }
+  tr:nth-child(even) td { background: #fafafa; }
+  .muted { color: #999; font-size: 12px; }
+  .hist-wrap { max-height: 160px; overflow-y: auto; }
+  .hist-item { padding: 4px 8px; font-size: 12px; font-family: Consolas, monospace; color: #409eff; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid #f0f0f0; }
+  .hist-item:hover { background: #f5f7fa; }
+  .hist-item .ok { color: #67c23a; font-weight: 700; }
+  .hist-item .bad { color: #f56c6c; font-weight: 700; }
+  .hist-meta { color: #999; font-size: 11px; margin-left: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .45; } }
+  #runBtn.loading { opacity: .8; cursor: wait; }
+  #runBtn .spinner { display: none; width: 14px; height: 14px; border: 2px solid #fff; border-top-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; margin-right: 6px; vertical-align: -2px; }
+  #runBtn.loading .spinner { display: inline-block; }
+  #status.executing { color: #409eff; animation: pulse 1.2s ease-in-out infinite; }
+  #status.success { color: #67c23a; font-weight: 600; }
+  #result.fade-in { animation: fadeIn .35s ease; }
+  pre.ddl { margin: 0; padding: 12px; font-family: Consolas, "Courier New", monospace; font-size: 13px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; background: #fafcff; border-radius: 4px; }
+  .tip { display: none; margin-bottom: 8px; padding: 8px 10px; border-radius: 4px; background: #fdf6ec; border: 1px solid #faecd8; color: #b88230; font-size: 13px; }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { max-width: 1440px; margin: auto; padding: 20px 32px 26px; background: #f3f5f9; color: #243047; display:flex; flex-direction:column; overflow:hidden; }
+  .app-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; gap:16px; }
+  .eyebrow { color:#8b96ab; font-size:8px; font-weight:700; letter-spacing:1.8px; margin-bottom:2px; }
+  h2 { font-size:21px; letter-spacing:-.5px; margin:0; }
+  .brand-mark { color:#6758df; margin-right:8px; }
+  .console-label { font-weight:400; color:#8a94a7; }
+  .app-header p { font-size:11px; color:#7c879b; margin:2px 0 0; }
+  .env-badge { border:1px solid #dfe3ee; border-radius:24px; padding:5px 11px; background:#fff; font-size:11px; color:#647089; }
+  .box { padding:22px; border:1px solid #e2e6ef; border-radius:14px; margin-bottom:20px; box-shadow:0 4px 18px #25334f04; }
+  .section-head { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px; font-size:14px; }
+  textarea { height:300px; min-height:160px; padding:22px; background:#182235; color:#e1e8f6; border:1px solid #25334c; border-radius:10px; font-size:14px; line-height:1.8; tab-size:2; }
+  textarea::placeholder { color:#8c9bb4; opacity:1; }
+  textarea:focus { outline:3px solid #7867ed30; border-color:#8a7af0; }
+  .toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-top:16px; }
+  button { background:#6758df; border-radius:8px; padding:11px 19px; font-weight:600; transition:background .15s; }
+  button:hover { background:#5748cb; }
+  button:focus-visible,a:focus-visible { outline:3px solid #9b8df0; outline-offset:3px; }
+  button:disabled { background:#b0a8e5; }
+  button.plain { color:#66718a; border-color:#dfe4ed; background:#fff; }
+  button.plain:hover { background:#f5f6fb; }
+  .key-hint { opacity:.65; font-size:11px; margin-left:10px; }
+  .mode-switch { display:inline-flex; border:1px solid #dfe4ed; border-radius:8px; overflow:hidden; background:#fff; }
+  .mode-switch button.mode-opt { background:#fff; color:#66718a; border:none; border-radius:0; padding:7px 14px; font-size:12px; font-weight:600; cursor:pointer; }
+  .mode-switch button.mode-opt + button.mode-opt { border-left:1px solid #e6eaf1; }
+  .mode-switch button.mode-opt.active { background:#6758df; color:#fff; }
+  .mode-switch button.mode-opt:hover:not(.active) { background:#f4f2fd; }
+  .db-label { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:#8a94a7; margin-left:2px; }
+  .db-icon { width:12px; height:12px; color:#98a1b2; flex:none; }
+  .db-select { appearance:none; -webkit-appearance:none; -moz-appearance:none; padding:5px 26px 5px 10px; font-size:12px; color:#4b5563; background-color:#fff; background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%2366718a' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 9px center; border:1px solid #dfe4ed; border-radius:8px; cursor:pointer; max-width:180px; transition:border-color .15s, box-shadow .15s; box-shadow:0 1px 2px rgba(37,51,79,.04); }
+  .db-select:hover { border-color:#c6cddb; }
+  .db-select:focus { outline:none; border-color:#8a7af0; box-shadow:0 0 0 3px rgba(120,103,237,.14); }
+  .result-tools { display:flex; align-items:center; gap:8px; white-space:nowrap; flex:none; }
+  .result-tools .muted { font-size:11px; }
+  .csv-btn { padding:3px 10px; font-size:11px; font-weight:600; }
+  .csv-btn:disabled { opacity:.45; cursor:not-allowed; }
+  .app-footer { flex:none; text-align:center; color:#98a1b2; font-size:11px; padding:8px 0 0; }
+  .app-footer a { color:#8a7af0; text-decoration:none; }
+  .app-footer a:hover { text-decoration:underline; }
+  .modal-mask { position:fixed; inset:0; background:rgba(20,26,40,.42); display:flex; align-items:center; justify-content:center; z-index:60; }
+  .modal-mask[hidden] { display:none; }
+  .modal-box { background:#fff; border-radius:12px; padding:18px 20px; width:min(520px,92vw); box-shadow:0 18px 48px rgba(20,26,40,.22); }
+  .modal-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+  .admin-list { max-height:260px; overflow:auto; border:1px solid #edf0f5; border-radius:8px; margin-bottom:12px; }
+  .admin-row { display:flex; align-items:center; gap:8px; padding:8px 10px; border-top:1px solid #f2f4f8; font-size:12px; }
+  .admin-row:first-child { border-top:none; }
+  .admin-row code { background:#f5f6fa; padding:1px 6px; border-radius:4px; }
+  .admin-row .admin-tag { color:#6758df; font-size:11px; }
+  .admin-row .grow { flex:1; }
+  .admin-add { display:flex; gap:8px; }
+  .admin-add input { flex:1; min-width:0; padding:7px 9px; border:1px solid #dfe4ed; border-radius:7px; font-size:12px; }
+  .admin-add button { white-space:nowrap; }
+  input[type=checkbox] { accent-color:#6758df; }
+  #status { margin:0 0 0 auto; padding:0; text-align:right; max-width:58%; overflow-wrap:anywhere; line-height:1.7; font-size:13px; }
+  #status.executing { color:#6758df; animation:none; }
+  #status.success { color:#16816c; }
+  #status.err { color:#c34359; }
+  .muted { color:#8893a6; }
+  .table-wrap { border-color:#e6eaf1; border-radius:9px; min-height:160px; }
+  table { width:100%; }
+  th { background:#f3f5fa; color:#58647b; padding:12px 16px; z-index:1; }
+  td { padding:10px 16px; border-color:#edf0f5; font-family:Consolas,monospace; }
+  tr:nth-child(even) td { background:#fafbfe; }
+  tr:hover td { background:#f0eefc; }
+  .hist-item { color:#5c6283; padding:11px 10px; border-color:#eef0f6; border-radius:5px; }
+  .hist-item:hover { background:#f4f2fd; }
+  .empty-state { display:flex; min-height:210px; flex-direction:column; justify-content:center; align-items:center; padding:24px; color:#718099; }
+  .empty-icon { font-size:28px; color:#a299d8; margin-bottom:12px; }
+  .empty-state strong { font-size:14px; font-weight:500; }
+  .empty-state p { font-size:12px; margin:10px 0 0; color:#98a1b2; }
+
+  /* —— 工作台布局：主区（编辑器 / 结果）+ 右侧窄栏（队列 / 历史） —— */
+  .workspace { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) 310px; gap:16px; align-items:stretch; }
+  .main-col, .side-col { display:flex; flex-direction:column; gap:16px; min-width:0; min-height:0; }
+  .main-col .box, .side-col .box { margin-bottom:0; }
+  .editor-box { flex:0 0 auto; min-height:0; display:flex; flex-direction:column; }
+  .editor-box textarea { flex:0 1 auto; min-height:120px; }
+  .result-box { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
+  .result-box .table-wrap { flex:1; max-height:none; min-height:0; overflow:auto; }
+  .drawer-handle { display:inline-flex; align-items:center; gap:6px; margin:0 auto; color:#98a1b2; font-size:11px; cursor:pointer; user-select:none; transition:color .15s; }
+  .drawer-handle:hover { color:#6758df; }
+  .result-expanded .result-box .table-wrap { max-height:62vh; }
+  .result-expanded .editor-box textarea { height:110px; }
+  .side-col { overflow-y:auto; }
+  .side-col .box { padding:16px 14px; }
+  .side-col .section-head { margin-bottom:10px; font-size:13px; }
+  .side-col .section-head .muted { font-size:11px; }
+  .queue-stats { display:flex; gap:18px; margin-bottom:10px; font-size:13px; }
+  .queue-stats strong { color:#243047; }
+  #taskList { max-height:150px; overflow-y:auto; font-size:12px; line-height:1.6; }
+  #taskList .task-row { padding:7px 0; border-top:1px solid #edf0f5; cursor:help; }
+  #taskList .task-mine { color:#6758df; font-size:11px; }
+  .side-col .hist-wrap { max-height:260px; }
+  .side-col .hist-item { padding:8px 6px; font-size:12px; }
+  .side-col .hist-controls { display:flex; align-items:center; gap:6px; }
+  .side-col .hist-controls input { width:48px; padding:2px 4px; border:1px solid #dcdfe6; border-radius:3px; font-size:12px; }
+  @media(max-width:1100px) {
+    body { height:auto; overflow:auto; display:block; }
+    .workspace { display:grid; grid-template-columns:1fr; }
+    .result-box .table-wrap { flex:none; max-height:40vh; }
+    .side-col { overflow:visible; }
+  }
+  @media(max-width:700px) { body { padding:16px 14px; } .box { padding:16px; } h2 { font-size:19px; } .env-badge,.key-hint { display:none; } .section-head { align-items:flex-start; flex-direction:column; gap:6px; } textarea { height:260px; padding:14px; } .toolbar label { margin-left:0!important; } #status { max-width:100%; text-align:left; margin-left:0; } }
+  @media(prefers-reduced-motion:reduce) { * { animation:none!important; transition:none!important; } }
+
+</style>
+  <link rel="stylesheet" href="/static/codemirror.min.css">
+  <link rel="stylesheet" href="/static/dracula.min.css">
+  <link rel="stylesheet" href="/static/dialog.css">
+  <link rel="stylesheet" href="/static/foldgutter.css">
+  <link rel="stylesheet" href="/static/show-hint.css">
+  <style>
+    .CodeMirror { height:300px; border:1px solid #25334c; border-radius:10px; font-family:Consolas,"Courier New",monospace; font-size:14px; line-height:1.8; background:#182235 !important; }
+    .CodeMirror-scroll { padding:8px 0; }
+    .CodeMirror-gutters { border-right:1px solid #25334c; background:#111a2b !important; }
+    .CodeMirror-activeline-background { background:#1e2a3f; }
+    .CodeMirror-matchingbracket { color:#ffd479 !important; border-bottom:1px solid #ffd479; }
+    .CodeMirror-nonmatchingbracket { color:#ff6b6b !important; }
+    .cm-error-stmt { background: none; border-bottom: 1px dashed rgba(255, 107, 107, .3); }
+    .cm-error-char { text-decoration: underline wavy #ff6b6b; text-underline-offset: 3px; }
+    .error-box { margin:0 0 8px; padding:12px; background:#fdf0f0; border:1px solid #f5c6c6; border-radius:8px; color:#c34359; font-family:Consolas,"Courier New",monospace; font-size:12px; line-height:1.6; white-space:pre-wrap; word-break:break-word; max-height:42vh; overflow:auto; }
+    .error-sql { margin:0; padding:10px 12px; background:#fafafa; border:1px solid #eee; border-radius:8px; color:#666; font-family:Consolas,"Courier New",monospace; font-size:12px; white-space:pre-wrap; word-break:break-word; max-height:20vh; overflow:auto; }
+    .pager { display:flex; align-items:center; gap:8px; padding:8px 2px 0; margin-top:8px; border-top:1px solid #edf0f5; font-size:12px; color:#66718a; flex-wrap:wrap; }
+  #pager { flex:none; }
+  #pager:empty { display:none; }
+    .pager button { padding:3px 10px; font-size:12px; background:#fff; color:#66718a; border:1px solid #dfe4ed; border-radius:6px; cursor:pointer; }
+    .pager button:disabled { opacity:.4; cursor:not-allowed; }
+    .pager select { padding:2px 6px; font-size:12px; border:1px solid #dfe4ed; border-radius:6px; }
+    .pager .pager-info { margin:0 6px; }
+  </style>
+</head>
+<body>
+  <header class="app-header"><div><div class="eyebrow">DATA WORKSPACE</div><h2><span class="brand-mark">✦</span> BigData SQL <span class="console-label">Console</span></h2><p>从查询到计算，在一个工作台完成。</p></div><span class="env-badge" id="whoami">SQL 工作台</span></header>
+  <div class="workspace">
+    <div class="main-col">
+      <div class="box editor-box">
+        <div class="section-head"><strong>SQL 编辑器</strong><label class="db-label"><svg class="db-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>数据库 <select id="dbSelect" class="db-select" title="执行时使用的数据库（每次执行前自动 USE）" onchange="localStorage.setItem('spark_sql_db', this.value)"></select></label><span class="muted" style="margin-left:auto">多语句顺序执行 · 遇错停止 · Ctrl ↵ 运行</span></div><textarea spellcheck="false" aria-label="SQL 编辑器" id="sql" placeholder="-- 输入 SQL，或粘贴多语句脚本&#10;SELECT current_date() AS today;"></textarea>
+        <div class="toolbar">
+          <button disabled id="runBtn" onclick="runSql()"><span class="spinner"></span>运行脚本 <span class="key-hint">Ctrl ↵</span></button>
+          <button class="plain" onclick="setSqlText('')">清空</button>
+          <div class="mode-switch" id="modeSwitch" role="group" aria-label="执行模式">
+            <button type="button" class="mode-opt active" data-mode="local" onclick="setMode('local')" title="本地常驻会话，小查询快">LOCAL</button>
+            <button type="button" class="mode-opt" data-mode="yarn" onclick="setMode('yarn')" title="YARN 独立进程，适合大计算和写表">YARN</button>
+          </div>
+          <button type="button" class="plain" id="yarnLogBtn" onclick="openYarnLog()" aria-haspopup="dialog" aria-controls="yarnLogPanel">日志</button>
+          <span id="status" role="status" aria-live="polite">就绪</span>
+        </div>
+      </div>
+      <div class="box result-box">
+        <div class="section-head"><strong>执行结果</strong><span class="drawer-handle" onclick="toggleResultExpand()" title="点击展开 / 收起执行结果"><span id="handleArrow">▲</span><span id="handleText">展开结果</span></span><span class="result-tools"><span class="muted">10,000 行上限</span><button type="button" class="plain csv-btn" id="exportCsvBtn" onclick="exportCsv()" disabled>导出 CSV</button></span></div>
+        <div id="tip" class="tip"></div>
+        <div class="table-wrap" id="result"><div class="empty-state"><span class="empty-icon">▤</span><strong>准备好探索数据了吗？</strong><p>运行一条 SQL，结果将在这里展示。</p></div></div>
+        <div id="pager" class="pager"></div>
+      </div>
+    </div>
+    <aside class="side-col">
+      <div class="box" aria-live="polite">
+        <div class="section-head"><strong>任务队列</strong><span class="muted">每 1.2 秒刷新 · 同时 1 个</span></div>
+        <div class="queue-stats"><span>运行中 <strong id="runningCount">—</strong></span><span>排队中 <strong id="queuedCount">—</strong></span></div>
+        <div id="taskList" class="muted">正在获取任务状态…</div>
+      </div>
+      <div class="box">
+        <div class="section-head">
+          <strong>最近执行</strong>
+          <span class="muted hist-controls">最多 <input id="histMax" type="number" min="1" max="200" value="20" onchange="setHistoryMax(this.value)"> 条
+            <a href="javascript:void(0)" onclick="toggleHistory()" id="histToggle" style="color:#409eff;margin-left:6px">展开</a>
+          </span>
+        </div>
+        <div class="hist-wrap" id="history"><span class="muted">暂无历史</span></div>
+      </div>
+    </aside>
+  </div>
+  <footer class="app-footer">Created by <a href="https://github.com/TranbinLee" target="_blank" rel="noopener">TranbinLee</a> · <a href="javascript:void(0)" onclick="changeAccessCode()">授权码</a><span id="adminEntrySlot" hidden> · <a href="javascript:void(0)" onclick="openAdmin()">授权码管理</a></span> · <span id="storageHint" class="muted"></span></footer>
+  <div id="adminModal" class="modal-mask" hidden>
+    <div class="modal-box">
+      <div class="modal-head"><strong>授权码管理</strong><button class="plain" onclick="closeAdmin()">关闭</button></div>
+      <p class="muted" style="margin:0 0 10px">第一行为管理员，不能删除；授权码留空会自动生成。</p>
+      <div id="adminList" class="admin-list"><span class="muted" style="padding:10px;display:block">加载中…</span></div>
+      <div class="admin-add">
+        <input id="newCodeInput" placeholder="授权码（留空自动生成）" autocomplete="off">
+        <input id="newUserInput" placeholder="用户名（可选）" autocomplete="off">
+        <button onclick="addAccessCode()">新增</button>
+      </div>
+    </div>
+  </div>
+<style>
+  #yarnLogPanel { width:min(960px,92vw); max-height:85vh; padding:20px; border:1px solid #e5e7eb; border-radius:14px; box-shadow:0 20px 70px #16213a40; color:#243047; }
+  #yarnLogPanel::backdrop { background:rgba(15,23,42,.45); }
+  #yarnLogText { height:55vh; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; background:#151c2c; color:#dae4f5; padding:14px; border-radius:8px; font-size:12px; margin:0; }
+</style>
+<dialog id="yarnLogPanel" aria-labelledby="yarnLogTitle">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+    <strong id="yarnLogTitle">YARN 执行日志 <span id="yarnLogState" class="muted"></span></strong>
+    <button type="button" class="plain" onclick="document.getElementById('yarnLogPanel').close()" aria-label="关闭日志弹窗">关闭</button>
+  </div>
+  <label style="display:block;margin:12px 0;font-size:12px"><input id="logFollow" type="checkbox" checked> 自动滚动到底部 · 最近约 20 万字符</label>
+  <pre id="yarnLogText" aria-label="YARN 执行日志">暂无日志，请先提交一条 YARN 查询。</pre>
+</dialog>
+<script src="/static/codemirror.min.js"></script>
+<script src="/static/matchbrackets.js"></script>
+<script src="/static/closebrackets.js"></script>
+<script src="/static/searchcursor.js"></script>
+<script src="/static/search.js"></script>
+<script src="/static/dialog.js"></script>
+<script src="/static/active-line.js"></script>
+<script src="/static/foldcode.js"></script>
+<script src="/static/foldgutter.js"></script>
+<script src="/static/brace-fold.js"></script>
+<script src="/static/comment-fold.js"></script>
+<script src="/static/show-hint.js"></script>
+<script src="/static/sql-hint.js"></script>
+<script src="/static/sql.min.js"></script>
+<script>
+document.addEventListener("keydown", function(e) { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); runSql(); } });
+
+// —— SQL 语法高亮（CodeMirror 5，资源由 /static/ 本地提供，不依赖 CDN） ——
+let sqlEditor = null;
+if (window.CodeMirror) {
+  sqlEditor = CodeMirror.fromTextArea(document.getElementById('sql'), {
+    mode: 'text/x-sql',
+    theme: 'dracula',
+    lineNumbers: true,
+    lineWrapping: true,
+    tabSize: 2,
+    indentUnit: 2,
+    matchBrackets: true,
+    autoCloseBrackets: true,
+    styleActiveLine: true,
+    foldGutter: true,
+    gutters: ['CodeMirror-linenumbers', 'CodeMirror-foldgutter'],
+    hintOptions: { tables: {}, completeSingle: false },
+    extraKeys: {
+      'Ctrl-Enter': function () { runSql(); },
+      'Cmd-Enter': function () { runSql(); },
+      'Ctrl-F': 'findPersistent',
+      'Cmd-F': 'findPersistent',
+      'Shift-Ctrl-F': 'replace',
+      'Shift-Cmd-F': 'replace',
+      'Ctrl-Space': 'autocomplete'
+    }
+  });
+  sqlEditor.setSize(null, 300);
+  sqlEditor.on('inputRead', function (cm, change) {
+    if (!change.origin || change.origin !== '+input') return;
+    const ch = (change.text && change.text[0]) || '';
+    if (ch === '.' || /[A-Za-z_]/.test(ch)) {
+      cm.showHint({ hint: CodeMirror.hint.sql, tables: catalogTables, completeSingle: false });
+    }
+  });
+}
+
+// —— 表名/字段补全：从 /api/catalog 拉取（服务端缓存 60 秒） ——
+let catalogTables = {};
+function ensureDbSelect() {
+  const sel = document.getElementById('dbSelect');
+  if (!sel || sel.options.length) return;
+  const saved = localStorage.getItem('spark_sql_db') || 'default';
+  sel.innerHTML = '<option value="' + esc(saved) + '">' + esc(saved) + '</option>';
+  sel.value = saved;
+}
+
+async function loadCatalog() {
+  const sel = document.getElementById('dbSelect');
+  try {
+    sel.disabled = true;
+    sel.innerHTML = '<option value="">数据库加载中…</option>';
+    const r = await apiFetch('/api/databases', { cache: 'no-store' });
+    const d = await r.json();
+    if (!r.ok || d.error) throw new Error(d.error || '数据库加载失败');
+    const dbs = d.databases || [];
+    sel.innerHTML = dbs.map(db => '<option value="' + esc(db) + '">' + esc(db) + '</option>').join('');
+    const saved = localStorage.getItem('spark_sql_db') || '';
+    if (dbs.indexOf(saved) >= 0) sel.value = saved;
+    else if (dbs.indexOf('default') >= 0) sel.value = 'default';
+    if (!dbs.length) sel.innerHTML = '<option value="">暂无数据库</option>';
+    sel.disabled = !dbs.length;
+    sel.title = '执行时使用的数据库';
+  } catch (e) {
+    sel.innerHTML = '<option value="">数据库加载失败</option>';
+    sel.title = String(e);
+    setStatus('数据库加载失败：' + e.message, 'err');
+    return;
+  }
+  // 表名补全独立加载，不阻塞已显示的数据库列表；不扫描字段或备注。
+  try {
+    const r = await apiFetch('/api/catalog', { cache: 'no-store' });
+    if (!r.ok) return;
+    const d = await r.json();
+    catalogTables = d.tables || {};
+    if (sqlEditor) sqlEditor.setOption('hintOptions', { tables: catalogTables, completeSingle: false });
+  } catch (e) { /* 表名补全失败不影响数据库选择和查询 */ }
+}
+function getSqlText() {
+  return sqlEditor ? sqlEditor.getValue() : (document.getElementById('sql').value || '');
+}
+function setSqlText(v) {
+  if (sqlEditor) { sqlEditor.setValue(v); sqlEditor.focus(); }
+  else { document.getElementById('sql').value = v; }
+}
+
+let browserBusy = true;
+let running = false;
+let timerId = null;
+let remoteRunning = false;
+let calcMode = 'local';
+
+// —— 访问授权码：本地缓存，所有 /api 请求自动携带 ——
+const ACCESS_KEY = 'spark_sql_access_code';
+const ACCESS_COOKIE = 'spark_sql_access_code';
+let authAsked = false;
+let authCooldownUntil = 0;
+
+function _cookieGet(name) {
+  try {
+    var m = document.cookie.match(new RegExp('(?:^|;\\s*)' + name + '=([^;]*)'));
+    return m ? decodeURIComponent(m[1]) : '';
+  } catch (e) { return ''; }
+}
+function _cookieSet(name, value, days) {
+  try {
+    if (!value) {
+      document.cookie = name + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+      return;
+    }
+    var d = new Date();
+    d.setTime(d.getTime() + (days || 30) * 86400000);
+    document.cookie = name + '=' + encodeURIComponent(value) + '; expires=' + d.toUTCString() + '; path=/; SameSite=Lax';
+  } catch (e) {}
+}
+
+function storageState() {
+  var ls = false, ck = false;
+  try { localStorage.setItem('__probe', '1'); localStorage.removeItem('__probe'); ls = true; } catch (e) {}
+  try {
+    document.cookie = '__probe=1; path=/';
+    ck = document.cookie.indexOf('__probe=1') >= 0;
+    document.cookie = '__probe=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+  } catch (e) {}
+  return { localStorage: ls, cookie: ck };
+}
+
+function getAccessCode() {
+  try {
+    var v = localStorage.getItem(ACCESS_KEY);
+    if (v) return v;
+  } catch (e) {}
+  return _cookieGet(ACCESS_COOKIE);
+}
+function setAccessCode(v) {
+  v = (v || '').trim();
+  try {
+    if (v) localStorage.setItem(ACCESS_KEY, v);
+    else localStorage.removeItem(ACCESS_KEY);
+  } catch (e) {}
+  _cookieSet(ACCESS_COOKIE, v, 30);
+}
+
+async function loginRequest(code) {
+  try {
+    const r = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: code })
+    });
+    return await r.json();
+  } catch (e) { return null; }
+}
+
+let authPromise = null;
+
+function updateWhoamiLabel(user) {
+  const el = document.getElementById('whoami');
+  if (el) el.textContent = user ? ('用户：' + user) : '已授权';
+}
+
+async function ensureAuth() {
+  if (authPromise) return authPromise;
+  authPromise = (async function () {
+    while (true) {
+      const input = prompt('当前授权码无效或未设置，请重新输入');
+      if (input === null) return false;
+      const code = input.trim();
+      if (!code) continue;
+      const login = await loginRequest(code);
+      if (login && login.ok) {
+        setAccessCode(code);
+        updateWhoamiLabel(login.user || '');
+        updateStorageHint();
+        return true;
+      }
+      alert('授权码无效，请重新输入');
+    }
+  })();
+  try { return await authPromise; } finally { authPromise = null; }
+}
+
+async function apiFetch(url, opts) {
+  opts = opts || {};
+  const headers = Object.assign({}, opts.headers || {});
+  const code = getAccessCode();
+  if (code) headers['X-Access-Code'] = code;
+  opts.headers = headers;
+  let resp = await fetch(url, opts);
+  if (resp.status === 401) {
+    const ok = await ensureAuth();
+    if (ok) {
+      headers['X-Access-Code'] = getAccessCode();
+      resp = await fetch(url, opts);
+    }
+  }
+  return resp;
+}
+
+async function changeAccessCode() {
+  const cur = getAccessCode();
+  const input = prompt('请输入访问授权码（留空则清除已保存的码）', cur);
+  if (input === null) return;
+  if (!input.trim()) {
+    if (!confirm('确定清除已保存的授权码？')) return;
+    setAccessCode('');
+    try { await fetch('/api/logout', { method: 'POST' }); } catch (e) {}
+  } else {
+    const login = await loginRequest(input.trim());
+    if (!login || !login.ok) { alert('授权码无效'); return; }
+    setAccessCode(input.trim());
+  }
+  authCooldownUntil = 0;
+  refreshWhoami();
+  if (getAccessCode()) { loadCatalog(); pollStatus(); }
+}
+
+// ---------------- 授权码管理（仅管理员可见） ----------------
+function setAdminEntry(show) {
+  const slot = document.getElementById('adminEntrySlot');
+  if (slot) slot.hidden = !show;
+}
+async function openAdmin() {
+  const modal = document.getElementById('adminModal');
+  if (!modal) return;
+  modal.hidden = false;
+  await loadAdminCodes();
+}
+function closeAdmin() {
+  const modal = document.getElementById('adminModal');
+  if (modal) modal.hidden = true;
+}
+async function loadAdminCodes() {
+  const box = document.getElementById('adminList');
+  box.innerHTML = '<span class="muted" style="padding:10px;display:block">加载中…</span>';
+  try {
+    const r = await apiFetch('/api/admin/codes', { cache: 'no-store' });
+    const d = await r.json();
+    if (!r.ok || !d.ok) throw new Error(d.error || '加载失败');
+    box.innerHTML = d.codes.length ? d.codes.map(function(c) {
+      return '<div class="admin-row"><code>' + esc(c.code) + '</code>' +
+        '<span class="grow">' + esc(c.user || '（未命名）') + '</span>' +
+        (c.admin
+          ? '<span class="admin-tag">管理员</span>'
+          : '<button class="plain" onclick="deleteAccessCode(\'' + esc(c.code) + '\')">删除</button>') +
+        '</div>';
+    }).join('') : '<span class="muted" style="padding:10px;display:block">暂无授权码</span>';
+  } catch (e) {
+    box.innerHTML = '<span class="muted" style="padding:10px;display:block">' + esc(e.message || '加载失败') + '</span>';
+  }
+}
+async function addAccessCode() {
+  const codeInput = document.getElementById('newCodeInput');
+  const userInput = document.getElementById('newUserInput');
+  const code = (codeInput.value || '').trim();
+  const user = (userInput.value || '').trim();
+  try {
+    const r = await apiFetch('/api/admin/codes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'add', code: code, user: user })
+    });
+    const d = await r.json();
+    if (!r.ok || !d.ok) { alert(d.error || '新增失败'); return; }
+    codeInput.value = '';
+    userInput.value = '';
+    if (!code) alert('已生成授权码：' + d.code + '\n请记录，关闭弹窗后不再提示。');
+    await loadAdminCodes();
+  } catch (e) { alert('新增失败：' + (e.message || e)); }
+}
+async function deleteAccessCode(code) {
+  if (!confirm('确定删除授权码 ' + code + ' ？\n删除后，用它登录的会话会立即失效。')) return;
+  try {
+    const r = await apiFetch('/api/admin/codes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'delete', code: code })
+    });
+    const d = await r.json();
+    if (!r.ok || !d.ok) { alert(d.error || '删除失败'); return; }
+    await loadAdminCodes();
+  } catch (e) { alert('删除失败：' + (e.message || e)); }
+}
+
+async function refreshWhoami() {
+  const el = document.getElementById('whoami');
+  if (!el) return;
+  updateStorageHint();
+  try {
+    const r = await apiFetch('/api/whoami', { cache: 'no-store' });
+    if (r.status === 401) { el.textContent = '未授权'; setAdminEntry(false); return; }
+    const d = await r.json();
+    if (!d.auth_enabled) { el.textContent = '未启用授权'; setAdminEntry(false); return; }
+    el.textContent = d.user ? ('用户：' + d.user) : '已授权';
+    setAdminEntry(!!d.is_admin);
+  } catch (e) { el.textContent = '授权失败，点页脚「授权码」重试'; }
+}
+
+function updateStorageHint() {
+  const el = document.getElementById('storageHint');
+  if (!el) return;
+  const s = storageState();
+  const hasCode = !!getAccessCode();
+  if (!s.localStorage && !s.cookie) el.textContent = '浏览器禁用存储，授权码无法保存';
+  else if (!s.localStorage) el.textContent = hasCode ? '授权码已用 Cookie 保存' : 'localStorage 不可用，尚未保存授权码';
+  else el.textContent = hasCode ? '授权码已保存' : '尚未保存授权码';
+}
+let lastResult = { columns: [], rows: [] };
+
+function setMode(m) {
+  calcMode = (m === 'yarn') ? 'yarn' : 'local';
+  document.querySelectorAll('#modeSwitch .mode-opt').forEach(function (b) {
+    b.classList.toggle('active', b.dataset.mode === calcMode);
+  });
+  try { localStorage.setItem('spark_sql_mode', calcMode); } catch (e) {}
+}
+
+const HISTORY_KEY = 'spark_sql_history';
+const HISTORY_MAX_KEY = 'spark_sql_history_max';
+const HISTORY_SHOW = 3;
+let historyExpanded = false;
+
+function getHistoryMax() {
+  const v = parseInt(localStorage.getItem(HISTORY_MAX_KEY) || '', 10);
+  return (v > 0 && v <= 200) ? v : 20;
+}
+
+function setHistoryMax(v) {
+  const n = parseInt(v, 10);
+  if (n > 0 && n <= 200) localStorage.setItem(HISTORY_MAX_KEY, String(n));
+  renderHistory();
+}
+
+function toggleHistory() {
+  historyExpanded = !historyExpanded;
+  renderHistory();
+}
+
+function loadHistory() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+    return raw.map(function (x) { return typeof x === 'string' ? { sql: x, ok: null, ms: null } : x; });
+  } catch (e) { return []; }
+}
+
+function saveHistory(sql, ok, ms) {
+  const max = getHistoryMax();
+  let list = loadHistory().filter(function (x) { return (x.sql || '') !== sql; });
+  list.unshift({ sql: sql, ok: ok, ms: ms, ts: Date.now() });
+  if (list.length > max) list = list.slice(0, max);
+  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(list)); } catch (e) {}
+  renderHistory();
+}
+
+function renderHistory() {
+  const el = document.getElementById('history');
+  if (!el) return;
+  const maxInput = document.getElementById('histMax');
+  if (maxInput) maxInput.value = getHistoryMax();
+  const toggle = document.getElementById('histToggle');
+  const list = loadHistory();
+  const shown = historyExpanded ? list : list.slice(0, HISTORY_SHOW);
+  if (toggle) toggle.textContent = (historyExpanded || list.length <= HISTORY_SHOW) ? '收起' : '展开';
+  if (!shown.length) { el.innerHTML = '<span class="muted">暂无历史</span>'; return; }
+  el.innerHTML = shown.map(function (item, i) {
+    const sql = item.sql || '';
+    const text = sql.replace(/\s+/g, ' ').trim();
+    const short = text.length > 100 ? text.slice(0, 100) + '...' : text;
+    const badge = item.ok === true ? '<span class="ok">✓</span>'
+                : item.ok === false ? '<span class="bad">✗</span>' : '';
+    const time = (item.ms !== null && item.ms !== undefined)
+               ? '<span class="hist-meta">' + (item.ms / 1000).toFixed(1) + 's</span>' : '';
+    return '<div class="hist-item" title="' + esc(sql) + '" onclick="useHistory(' + i + ')">' +
+           badge + ' ' + esc(short) + ' ' + time + '</div>';
+  }).join('');
+}
+
+function useHistory(i) {
+  const list = loadHistory();
+  if (!list[i] || list[i].sql === undefined) return;
+  const sql = String(list[i].sql);
+  if (sqlEditor) {
+    const cur = sqlEditor.getValue();
+    const append = cur.trim() ? '\n\n' + sql : sql;
+    const end = { line: sqlEditor.lastLine(), ch: sqlEditor.getLine(sqlEditor.lastLine()).length };
+    sqlEditor.replaceRange(append, end);
+    const lastLine = sqlEditor.lastLine();
+    const lastCh = sqlEditor.getLine(lastLine).length;
+    sqlEditor.setCursor({ line: lastLine, ch: lastCh });
+    sqlEditor.focus();
+    sqlEditor.scrollIntoView({ line: lastLine, ch: lastCh }, 80);
+    const wrapEl = sqlEditor.getWrapperElement();
+    if (wrapEl && wrapEl.scrollIntoView) wrapEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } else {
+    const ta = document.getElementById('sql');
+    const cur = ta.value || '';
+    ta.value = cur.trim() ? cur + '\n\n' + sql : sql;
+    ta.focus();
+    ta.selectionStart = ta.selectionEnd = ta.value.length;
+    ta.scrollTop = ta.scrollHeight;
+  }
+}
+
+
+function setStatus(text, cls) {
+  const s = document.getElementById('status');
+  s.textContent = text || '';
+  s.className = cls || '';
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+// 把 Hive 风格的整行 DDL 拆成可读的缩进格式
+function formatDDL(sql) {
+  let out = '';
+  let depth = 0;
+  for (let i = 0; i < sql.length; i++) {
+    const ch = sql[i];
+    if (ch === '(') {
+      depth++;
+      out += '(\n' + '  '.repeat(depth);
+    } else if (ch === ')') {
+      depth = Math.max(0, depth - 1);
+      out += '\n' + '  '.repeat(depth) + ')';
+    } else if (ch === ',' && depth === 1) {
+      out += ',\n' + '  '.repeat(depth);
+    } else {
+      out += ch;
+    }
+  }
+  // 顶层关键字前换行
+  out = out.replace(/\s+(PARTITIONED BY|CLUSTERED BY|ROW FORMAT|STORED AS|LOCATION|TBLPROPERTIES|SORTED BY)\b/g, '\n$1');
+  return out.replace(/\n{2,}/g, '\n').trim();
+}
+
+function isDDL(columns, rows) {
+  return columns.length === 1 && rows.length === 1 &&
+         typeof rows[0] === 'string' && /CREATE\s+TABLE/i.test(rows[0]);
+}
+
+function setLastResult(columns, rows) {
+  lastResult = { columns: columns || [], rows: rows || [] };
+  const btn = document.getElementById('exportCsvBtn');
+  if (btn) btn.disabled = !(lastResult.columns.length && lastResult.rows.length);
+}
+
+function csvCell(v) {
+  if (v === null || v === undefined) return '';
+  const s = String(v);
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+
+function exportCsv() {
+  const cols = lastResult.columns || [];
+  const rows = lastResult.rows || [];
+  if (!cols.length || !rows.length) return;
+  const lines = [cols.map(csvCell).join(',')];
+  for (const r of rows) {
+    let obj;
+    try { obj = JSON.parse(r); } catch (e) { obj = {}; }
+    lines.push(cols.map(function (c) { return csvCell(obj[c]); }).join(','));
+  }
+  const csv = '\ufeff' + lines.join('\r\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const link = document.createElement('a');
+  const ts = new Date();
+  const pad = function (n) { return ('0' + n).slice(-2); };
+  const name = 'query_' + ts.getFullYear() + pad(ts.getMonth() + 1) + pad(ts.getDate()) +
+               '_' + pad(ts.getHours()) + pad(ts.getMinutes()) + pad(ts.getSeconds()) + '.csv';
+  link.href = URL.createObjectURL(blob);
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
+}
+
+let errorMarks = [];
+function clearErrorMarks() {
+  errorMarks.forEach(function (m) { m.clear(); });
+  errorMarks = [];
+}
+function parseErrorPos(msg) {
+  const m = /\(line (\d+), pos (\d+)\)/.exec(msg || '');
+  if (!m) return null;
+  return { line: parseInt(m[1], 10), pos: parseInt(m[2], 10) };
+}
+function markErrorStatement(stmt, errMsg) {
+  clearErrorMarks();
+  if (!sqlEditor) return;
+  const text = sqlEditor.getValue();
+  const needle = stmt ? String(stmt).trim() : '';
+  let startLine = 0;
+  if (needle) {
+    const idx = text.indexOf(needle);
+    if (idx >= 0) {
+      const from = sqlEditor.posFromIndex(idx);
+      const to = sqlEditor.posFromIndex(idx + needle.length);
+      errorMarks.push(sqlEditor.markText(from, to, { className: 'cm-error-stmt' }));
+      startLine = from.line;
+    }
+  }
+  const pos = parseErrorPos(errMsg);
+  if (pos) {
+    const line = startLine + pos.line - 1;
+    const ch = Math.max(0, pos.pos);
+    const at = { line: line, ch: ch };
+    errorMarks.push(sqlEditor.markText(at, { line: line, ch: ch + 1 }, { className: 'cm-error-char' }));
+    sqlEditor.setCursor(at);
+    sqlEditor.scrollIntoView({ line: line, ch: ch }, 80);
+    return;
+  }
+  if (needle) {
+    const idx = text.indexOf(needle);
+    if (idx >= 0) {
+      const from = sqlEditor.posFromIndex(idx);
+      sqlEditor.setCursor(from);
+      sqlEditor.scrollIntoView({ line: from.line, ch: 0 }, 60);
+    }
+  }
+}
+
+let tableState = { columns: [], rows: [], page: 1, pageSize: 100 };
+
+function renderTable(columns, rows) {
+  tableState.columns = columns || [];
+  tableState.rows = rows || [];
+  tableState.page = 1;
+  renderPage();
+}
+
+function gotoPage(delta) {
+  const total = tableState.rows.length;
+  const pages = Math.max(1, Math.ceil(total / tableState.pageSize));
+  if (delta === 'first') tableState.page = 1;
+  else if (delta === 'last') tableState.page = pages;
+  else tableState.page = Math.min(pages, Math.max(1, tableState.page + delta));
+  renderPage();
+}
+
+function setPageSize(v) {
+  tableState.pageSize = parseInt(v, 10) || 100;
+  tableState.page = 1;
+  renderPage();
+}
+
+function renderPage() {
+  const wrap = document.getElementById('result');
+  const pagerEl = document.getElementById('pager');
+  const clearPager = function () { if (pagerEl) pagerEl.innerHTML = ''; };
+  const cols = tableState.columns;
+  const rows = tableState.rows;
+  if (!rows.length) { wrap.innerHTML = '<span class="muted">无数据（写操作已执行）</span>'; clearPager(); return; }
+  if (isDDL(cols, rows)) {
+    const ddl = JSON.parse(rows[0])[cols[0]];
+    const text = ddl.indexOf('\n') >= 0 ? ddl : formatDDL(ddl);
+    wrap.innerHTML = '<pre class="ddl">' + esc(text) + '</pre>';
+    clearPager();
+    return;
+  }
+  const total = rows.length;
+  const pages = Math.max(1, Math.ceil(total / tableState.pageSize));
+  const p = Math.min(Math.max(1, tableState.page), pages);
+  tableState.page = p;
+  const start = (p - 1) * tableState.pageSize;
+  const pageRows = rows.slice(start, start + tableState.pageSize);
+
+  let html = '<table><thead><tr>';
+  for (const c of cols) {
+    html += '<th>' + esc(c) + '</th>';
+  }
+  html += '</tr></thead><tbody>';
+  for (const r of pageRows) {
+    const obj = JSON.parse(r);
+    html += '<tr>';
+    for (const c of cols) {
+      const v = obj[c];
+      html += '<td>' + (v === null || v === undefined ? '<span class="muted">NULL</span>' : esc(String(v))) + '</td>';
+    }
+    html += '</tr>';
+  }
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+
+  if (pagerEl) {
+    if (total > tableState.pageSize) {
+      pagerEl.innerHTML =
+        '<button onclick="gotoPage(\'first\')"' + (p === 1 ? ' disabled' : '') + '>« 首页</button>' +
+        '<button onclick="gotoPage(-1)"' + (p === 1 ? ' disabled' : '') + '>‹ 上一页</button>' +
+        '<span class="pager-info">第 ' + p + ' / ' + pages + ' 页（共 ' + total + ' 行）</span>' +
+        '<button onclick="gotoPage(1)"' + (p === pages ? ' disabled' : '') + '>下一页 ›</button>' +
+        '<button onclick="gotoPage(\'last\')"' + (p === pages ? ' disabled' : '') + '>末页 »</button>' +
+        '<select onchange="setPageSize(this.value)">' +
+        [100, 200, 500, 1000].map(function (n) {
+          return '<option value="' + n + '"' + (n === tableState.pageSize ? ' selected' : '') + '>' + n + ' 行/页</option>';
+        }).join('') +
+        '</select>';
+    } else {
+      pagerEl.innerHTML = '<span class="pager-info">共 ' + total + ' 行</span>';
+    }
+  }
+}
+
+function showTip(msg) {
+  const el = document.getElementById('tip');
+  if (!el) return;
+  if (msg) { el.textContent = '⚠ ' + msg; el.style.display = 'block'; }
+  else { el.textContent = ''; el.style.display = 'none'; }
+}
+
+let yarnLogToken = null;
+let yarnLogTimer = null;
+let yarnLogFetching = false;
+
+async function pollYarnLog() {
+  if (!yarnLogToken || yarnLogFetching) return;
+  const token = yarnLogToken;
+  yarnLogFetching = true;
+  try {
+    const response = await apiFetch('/api/logs?token=' + encodeURIComponent(token), { cache: 'no-store' });
+    if (token !== yarnLogToken) return;
+    if (response.status === 404) return;
+    if (!response.ok) throw new Error('日志暂不可用');
+    const data = await response.json();
+    if (token !== yarnLogToken) return;
+    const el = document.getElementById('yarnLogText');
+    el.textContent = (data.truncated ? '【较早日志已截断】\n' : '') + data.text;
+    if (document.getElementById('logFollow').checked) el.scrollTop = el.scrollHeight;
+    document.getElementById('yarnLogState').textContent = data.done ? '已结束' : '实时更新中';
+    if (data.done && yarnLogTimer) { clearInterval(yarnLogTimer); yarnLogTimer = null; }
+  } catch (e) {
+    if (token === yarnLogToken) document.getElementById('yarnLogState').textContent = '日志连接中断，正在重试…';
+  } finally { yarnLogFetching = false; }
+}
+
+function openYarnLog() {
+  const panel = document.getElementById('yarnLogPanel');
+  if (!panel.open) panel.showModal();
+  const text = document.getElementById('yarnLogText');
+  if (document.getElementById('logFollow').checked) text.scrollTop = text.scrollHeight;
+  pollYarnLog();
+}
+
+function startYarnLog(enabled) {
+  // Local 查询不清除上一次 YARN 日志；只有新的 YARN 请求才重置。
+  if (!enabled) return;
+  if (yarnLogTimer) clearInterval(yarnLogTimer);
+  yarnLogTimer = null;
+  yarnLogToken = null;
+  const bytes = new Uint8Array(16);
+  window.crypto.getRandomValues(bytes);
+  yarnLogToken = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  document.getElementById('yarnLogText').textContent = '正在提交请求…\n';
+  document.getElementById('yarnLogState').textContent = '等待执行';
+  yarnLogTimer = setInterval(pollYarnLog, 1000);
+}
+
+async function runSql() {
+  if (running || browserBusy) { setStatus('当前 IP 已有任务，或正在确认任务状态，请稍后再试', 'err'); return; }
+  const selected = sqlEditor ? sqlEditor.getSelection() : '';
+  const sql = (selected && selected.trim()) ? selected.trim() : getSqlText().trim();
+  if (!sql) { setStatus('请输入 SQL', 'err'); return; }
+  const cleanSql = sql.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/--[^\n]*/g, ' ').trim();
+  if (/\b(insert|alter|create|drop)\b/i.test(cleanSql)) {
+    if (!confirm('脚本包含建表、删表或写入操作。将顺序执行，遇错停止；已完成的语句不会自动回滚。确认执行？')) return;
+  }
+  running = true;
+  document.getElementById('runBtn').disabled = true;
+  document.getElementById('runBtn').classList.add('loading');
+  const t0 = Date.now();
+  const isYarn = calcMode === 'yarn';
+  startYarnLog(isYarn);
+  const modeLabel = isYarn ? '正在启动 YARN 应用（首次约 30 秒）' : '排队 / 执行中';
+  setStatus(modeLabel + '… 0.0s', 'executing');
+  timerId = setInterval(function () {
+    const secs = (Date.now() - t0) / 1000;
+    let text = modeLabel + '… ' + secs.toFixed(1) + 's';
+    if (isYarn && secs > 40) text = 'YARN 请求处理中，详见执行日志… ' + secs.toFixed(1) + 's';
+    setStatus(text, 'executing');
+  }, 200);
+  try {
+    const resp = await apiFetch('/api/query', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sql: sql, mode: calcMode, log_token: yarnLogToken, db: (document.getElementById('dbSelect') || {}).value || '' })
+    });
+    const data = await resp.json();
+    const secs = ((Date.now() - t0) / 1000).toFixed(1);
+    const summary = '已完成 ' + (data.completed_count || 0) + '/' + (data.statement_count || 1) + ' 条 SQL；';
+    if (data.error) {
+      const errText = String(data.error);
+      setStatus('失败（' + secs + ' 秒）', 'err');
+      showTip('');
+      saveHistory(sql, false, Date.now() - t0);
+      const wrapEl = document.getElementById('result');
+      let errHtml = '<pre class="error-box">' + esc(errText) + '</pre>';
+      if (data.failed_sql) {
+        errHtml += '<pre class="error-sql">' + esc(String(data.failed_sql)) + '</pre>';
+      }
+      wrapEl.innerHTML = errHtml;
+      setLastResult([], []);
+      markErrorStatement(data.failed_sql, data.error);
+    } else {
+      clearErrorMarks();
+      const n = (data.rows || []).length;
+      setStatus(summary + '完成（' + secs + ' 秒，' + n + ' 行' + (data.truncated ? '，已截断' : '') + '）', 'success');
+      showTip(data.limit_missing
+        ? '这条查询没写 LIMIT：结果最多显示 10000 行，超出会自动截断。建议加 LIMIT 控制返回行数。'
+        : '');
+      saveHistory(data.executed_sql || sql, true, Date.now() - t0);
+      const wrapEl = document.getElementById('result');
+      wrapEl.classList.remove('fade-in');
+      void wrapEl.offsetWidth;
+      setLastResult(data.columns, data.rows);
+      renderTable(data.columns || [], data.rows || []);
+      wrapEl.classList.add('fade-in');
+    }
+  } catch (e) {
+    setStatus('请求失败：' + e, 'err');
+  } finally {
+    if (yarnLogTimer) { clearInterval(yarnLogTimer); yarnLogTimer = null; }
+    if (isYarn) {
+      // 最后再取一次，保留结束前的日志；不影响提交按钮的状态管控。
+      setTimeout(pollYarnLog, 1100);
+    }
+    if (timerId) { clearInterval(timerId); timerId = null; }
+    running = false;
+    document.getElementById('runBtn').disabled = true;
+    pollStatus();
+    document.getElementById('runBtn').classList.remove('loading');
+  }
+}
+
+// —— 跨页签执行状态：轮询 /api/status，所有标签页看到同一份进度 ——
+function showRemoteBusy(s) {
+  const btn = document.getElementById('runBtn');
+  btn.disabled = true;
+  btn.classList.add('loading');
+  const secs = ((Date.now() - (s.started_ms || Date.now())) / 1000).toFixed(1);
+  setStatus('执行中（另一页签 · ' + (s.mode || 'local') + '，已 ' + secs + 's）：' + (s.sql_preview || ''), 'executing');
+}
+
+
+async function pollStatus() {
+  try {
+    const r = await apiFetch('/api/status', { cache: 'no-store' });
+    if (!r.ok) throw new Error('status unavailable');
+    const s = await r.json();
+    browserBusy = !!s.client_busy;
+    document.getElementById('runBtn').disabled = running || browserBusy;
+    document.getElementById('runningCount').textContent = s.running_count;
+    document.getElementById('queuedCount').textContent = s.queued_count;
+    document.getElementById('taskList').innerHTML = s.tasks.length ? s.tasks.map(function(t) {
+      var tip = '任务 ID: ' + t.id + (t.sql ? '\n\nSQL:\n' + t.sql : '');
+      return '<div class="task-row" title="' + esc(tip) + '">' +
+        '<strong>' + esc(t.user || '匿名') + '</strong>' + (t.mine ? ' <span class="task-mine">（我）</span>' : '') +
+        ' · ' + esc(t.mode.toUpperCase()) + ' · ' +
+        (t.status === 'running' ? '运行中' : '排队第 ' + t.position + ' 位') +
+        ' · ' + (t.elapsed_ms / 1000).toFixed(1) + ' 秒</div>';
+    }).join('') : '暂无任务，可以提交查询。';
+  } catch (e) {
+    browserBusy = true;
+    document.getElementById('runBtn').disabled = true;
+    document.getElementById('runningCount').textContent = '—';
+    document.getElementById('queuedCount').textContent = '—';
+    document.getElementById('taskList').textContent = '状态暂不可用，正在重试…';
+  }
+}
+
+setInterval(function () { if (getAccessCode()) pollStatus(); }, 1200);
+
+// —— 启动授权流程：先校验本地缓存，无效则清空并要求重新输入 ——
+(async function bootAuth() {
+  let ok = false;
+  let user = '';
+  const cached = getAccessCode();
+  if (cached) {
+    const login = await loginRequest(cached);
+    if (login && login.ok) {
+      ok = true;
+      user = login.user || '';
+    } else {
+      setAccessCode('');
+    }
+  }
+  if (!ok) {
+    while (true) {
+      const input = prompt('请输入访问授权码');
+      if (input === null) break;
+      const code = input.trim();
+      if (!code) continue;
+      const login = await loginRequest(code);
+      if (login && login.ok) {
+        setAccessCode(code);
+        ok = true;
+        user = login.user || '';
+        break;
+      }
+      alert('授权码无效，请重新输入');
+    }
+  }
+  if (ok) {
+    updateWhoamiLabel(user);
+    updateStorageHint();
+    ensureDbSelect();
+    loadCatalog();
+    pollStatus();
+  } else {
+    setStatus('未授权：点击页脚「授权码」输入', 'err');
+  }
+})();
+
+// 历史记录跨页签同步（storage 事件只在其他标签页写入时触发）
+window.addEventListener('storage', function (e) {
+  if (e.key === HISTORY_KEY || e.key === HISTORY_MAX_KEY) renderHistory();
+});
+
+// —— 执行结果抽屉：点击把手展开/收起结果区 ——
+let resultExpanded = false;
+
+function applyResultExpand() {
+  document.body.classList.toggle('result-expanded', resultExpanded);
+  if (sqlEditor) sqlEditor.setSize(null, resultExpanded ? 110 : 300);
+  const arrow = document.getElementById('handleArrow');
+  const text = document.getElementById('handleText');
+  if (arrow) arrow.textContent = resultExpanded ? '▼' : '▲';
+  if (text) text.textContent = resultExpanded ? '收起结果' : '展开结果';
+}
+
+function toggleResultExpand() {
+  resultExpanded = !resultExpanded;
+  applyResultExpand();
+  try { localStorage.setItem('spark_result_expanded', resultExpanded ? '1' : '0'); } catch (e) {}
+}
+
+(function initResultExpand() {
+  try { resultExpanded = localStorage.getItem('spark_result_expanded') === '1'; } catch (e) {}
+  applyResultExpand();
+})();
+
+setMode(localStorage.getItem('spark_sql_mode') || 'local');
+renderHistory();
+</script>
+</body>
+</html>

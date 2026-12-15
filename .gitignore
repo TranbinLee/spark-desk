@@ -1,0 +1,21 @@
+# IDE
+.idea/
+*.iml
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# 运行时产物
+spark-web.pid
+spark-web.out
+access.log
+sql/
+
+# 发布产物
+dist/
+
+# 敏感 / 现场配置（只提交 .example）
+conf/access_codes.txt
+conf/spark-web.conf

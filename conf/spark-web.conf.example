@@ -1,0 +1,71 @@
+# ============================================================================
+# spark-web 配置文件模板（INI 格式）
+#
+# 部署时复制为 spark-web.conf 并按现场修改。
+# 优先级：spark-web.conf > 环境变量 > 代码默认值
+# 修改后执行：systemctl restart spark-web   （或 ./spark-web.sh restart）
+#
+# 约定：
+#   - 值不需要引号；# 或 ; 开头为注释；同一键只写一次；
+#   - 未写或留空的键，依次回退到环境变量、代码默认值；
+#   - 本文件路径可用环境变量 SPARK_WEB_CONF 指定。
+# ============================================================================
+
+[web]
+# 监听地址与端口
+host = 0.0.0.0
+port = 10001
+index_file = web/index.html
+
+# 单次查询最多返回行数（超出部分标记 truncated）
+max_rows = 10000
+# 等待队列上限（超出返回"队列已满"）
+max_queued = 20
+# [YARN] 无 JSON 结果时保留日志末尾字符数
+error_tail_chars = 2000
+# SQL 白名单（逗号分隔，首词命中即放行）
+# 生产建议收紧，去掉不必要的写操作
+allowed_statements = select,show,desc,describe,with,use,explain,insert,alter,create,drop,set,refresh
+
+[hive]
+# Hive Metastore 地址；留空表示沿用启动环境的 Hadoop 配置
+# 示例：thrift://<metastore-host>:9083
+metastore_uris =
+
+[spark]
+# Spark 安装目录：Local 启动与 YARN 提交共用的 spark-submit 都在此目录下
+home = /usr/lib/spark
+
+[local]
+# Local 常驻会话的 Spark 应用名
+app_name = sparkdesk-server
+# Local 启动参数：由 spark-web.sh 读取，用于 spark-submit --master / --driver-memory
+master = local[2]
+driver_memory = 1g
+
+[yarn]
+app_name = sparkdesk
+driver_memory = 3g
+# 以下三项留空 = 沿用 Spark/YARN 默认
+executor_memory =
+executor_cores =
+num_executors =
+# 单次 YARN 查询超时（秒）
+timeout_sec = 900
+# YARN 子进程使用的 HDFS 用户
+hadoop_user = hive
+
+[catalog]
+# 自动补全扫描的库；留空 = 所有库
+dbs =
+# 跳过的库
+skip_dbs = information_schema,_global_temp
+# 表名清单缓存秒数
+ttl_sec = 60
+
+[access]
+# 授权码文件（相对项目根目录）
+file = conf/access_codes.txt
+# 也可直接在此写授权码列表（逗号分隔，格式 授权码:用户名）。
+# 注意：一旦在此配置，access_codes.txt 不再生效，页面上的「授权码管理」会禁用。
+codes =
