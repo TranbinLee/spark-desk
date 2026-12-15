@@ -1,4 +1,4 @@
-"""生成 spark-web 发布 zip。
+"""生成 SparkDesk 发布 zip。
 
 用法: python3 scripts/pack.py [版本号]
 不带版本号时默认用当天日期 yyyyMMdd。
@@ -26,7 +26,7 @@ INCLUDE = [
 def pack(version):
     out_dir = BASE / 'dist'
     out_dir.mkdir(exist_ok=True)
-    out = out_dir / 'spark-web-{}.zip'.format(version)
+    out = out_dir / 'sparkdesk-{}.zip'.format(version)
     if out.exists():
         out.unlink()
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
